@@ -89,11 +89,11 @@ import java.util.Date
 import java.util.Locale
 import kotlin.coroutines.coroutineContext
 
-private val Amoled = Color(0xFF050505)
-private val Card = Color(0xFF111111)
-private val Line = Color(0xFF242424)
-private val Muted = Color(0xFF898989)
-private val Green = Color(0xFF1DB954)
+private val Amoled = Color(0xFF050507)
+private val Card = Color(0xFF101013)
+private val Line = Color(0xFF202024)
+private val Muted = Color(0xFFA0A0A8)
+private val Green = Color(0xFF24D366)
 
 class MainActivity : ComponentActivity() {
     private val uiState = mutableStateOf(AppState())
@@ -441,13 +441,15 @@ private fun SearcheMusicApp(
         contentWindowInsets = WindowInsets.navigationBars,
         topBar = {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("S M X", fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp, color = Color.White)
+                Box(Modifier.size(34.dp).clip(CircleShape).background(Green), contentAlignment = Alignment.Center) { Text("♫", color = Amoled, fontSize = 21.sp, fontWeight = FontWeight.Bold) }
+                Spacer(Modifier.width(10.dp))
+                Text("Music X", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Spacer(Modifier.weight(1f))
                 Text(when (state.tab) { "history" -> "Histórico"; "settings" -> "Configurações"; else -> "" }, color = Muted, fontSize = 13.sp)
             }
         },
         bottomBar = {
-            NavigationBar(containerColor = Color(0xFF101010), contentColor = Muted) {
+            NavigationBar(containerColor = Color(0xFF0B0B0E), contentColor = Muted) {
                 listOf("home" to "Descobrir", "history" to "Biblioteca", "settings" to "Ajustes").forEach { (tab, label) ->
                     NavigationBarItem(
                         selected = state.tab == tab,
@@ -505,9 +507,9 @@ private fun HomeScreen(
     ) {
         if (state.selected != null) {
             item {
-                Column(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalAlignment = Alignment.Start) {
                     TextButton(onClick = onBack, modifier = Modifier.align(Alignment.Start)) { Text("‹  Voltar", color = Muted) }
-                    TrackArtwork(state.selected, Modifier.size(220.dp), monochrome = state.monochrome)
+                    TrackArtwork(state.selected, Modifier.size(275.dp).align(Alignment.CenterHorizontally), monochrome = state.monochrome)
                     Spacer(Modifier.height(18.dp))
                     Text(state.selected.title, fontSize = 26.sp, fontWeight = FontWeight.Medium, color = Color.White)
                     Text(state.selected.artist, color = Muted, fontSize = 16.sp)
@@ -535,29 +537,48 @@ private fun HomeScreen(
         } else {
             item {
                 Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
-                    Text("SUA MÚSICA, SEU MOMENTO", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-                    Text("O que vamos ouvir?", fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 5.dp))
+                    Text("BIBLIOTECA DE MÚSICA", color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text("Início", fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 5.dp))
                     Text("Encontre uma faixa ou descubra o som ao seu redor.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+
+            if (state.searchResults.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Acesso rápido", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        state.searchResults.take(8).chunked(2).forEach { pair ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                pair.forEach { track ->
+                                    Row(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(Color(0xFF17171B)).clickable { onSelectTrack(track) }, verticalAlignment = Alignment.CenterVertically) {
+                                        TrackArtwork(track, Modifier.size(48.dp), state.monochrome)
+                                        Text(track.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 8.dp))
+                                    }
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
                 }
             }
 
             item {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Green).clickable(enabled = !listening && !analyzing, onClick = onListen).padding(20.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFF102019)).clickable(enabled = !listening && !analyzing, onClick = onListen).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("IDENTIFICAR PELO SOM", color = Amoled.copy(alpha = 0.68f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                            Text(if (listening) "Estou ouvindo…" else if (analyzing) "Analisando…" else "O que está tocando?", color = Amoled, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 5.dp))
-                            Text(if (listening) "${state.elapsed}s de ${state.duration}s · toque em cancelar para parar" else "Use o microfone para reconhecer uma música", color = Amoled.copy(alpha = 0.72f), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                            Text("IDENTIFICAR PELO SOM", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                            Text(if (listening) "Estou ouvindo…" else if (analyzing) "Analisando…" else "O que está tocando?", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 5.dp))
+                            Text(if (listening) "${state.elapsed}s de ${state.duration}s · toque em cancelar para parar" else "Use o microfone para reconhecer uma música", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                         }
-                        Box(Modifier.size(58.dp).clip(CircleShape).background(Amoled), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(58.dp).clip(CircleShape).background(Green), contentAlignment = Alignment.Center) {
                             if (analyzing) CircularProgressIndicator(Modifier.size(25.dp), color = Green, strokeWidth = 2.dp)
                             else if (listening) Text("■", color = Green, fontSize = 21.sp)
                             else Row(Modifier.height(25.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                                 listOf(0.45f, 0.8f, 1f, 0.72f, 0.4f).forEachIndexed { index, height ->
-                                    Box(Modifier.width(3.dp).height((10 + 14 * height * (if (index % 2 == 0) motion else 1.35f - motion / 2)).dp).clip(CircleShape).background(Green))
+                                    Box(Modifier.width(3.dp).height((10 + 14 * height * (if (index % 2 == 0) motion else 1.35f - motion / 2)).dp).clip(CircleShape).background(Amoled))
                                 }
                             }
                         }
@@ -568,7 +589,7 @@ private fun HomeScreen(
                     } else if (analyzing) {
                         androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape), color = Amoled, trackColor = Amoled.copy(alpha = 0.16f))
                     } else {
-                        Text("TOQUE PARA COMEÇAR  →", color = Amoled.copy(alpha = 0.75f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("TOQUE PARA COMEÇAR  →", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     }
                 }
             }
