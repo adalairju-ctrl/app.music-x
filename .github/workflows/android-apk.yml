@@ -1,0 +1,70 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/android-apk.yml'
+      - 'capacitor.config.ts'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/**'
+      - 'vite.config.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Require the hosted API URL
+        env:
+          MOBILE_API_BASE_URL: ${{ vars.MOBILE_API_BASE_URL }}
+        run: |
+          if [ -z "$MOBILE_API_BASE_URL" ]; then
+            echo "Set the repository Actions variable MOBILE_API_BASE_URL to the HTTPS URL of the deployed API server."
+            exit 1
+          fi
+
+      - name: Install web and Capacitor dependencies
+        run: npm install
+
+      - name: Generate Android project and bundle app
+        env:
+          VITE_API_BASE_URL: ${{ vars.MOBILE_API_BASE_URL }}
+        run: |
+          npm run build
+          npx cap add android
+          npx cap sync android
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: searche-music-x-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
