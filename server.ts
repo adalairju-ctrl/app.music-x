@@ -55,6 +55,11 @@ interface ItunesResult {
   releaseDate?: string;
   artworkUrl100?: string;
   previewUrl?: string;
+  downloadUrl?: string;
+  license?: string;
+  licenseUrl?: string;
+  attribution?: string;
+  sourceUrl?: string;
   trackViewUrl?: string;
   primaryGenreName?: string;
   trackTimeMillis?: number;
@@ -70,13 +75,18 @@ export interface TrackRecord {
   durationMs?: number;
   coverUrl?: string;
   previewUrl?: string;
+  downloadUrl?: string;
+  license?: string;
+  licenseUrl?: string;
+  attribution?: string;
+  sourceUrl?: string;
   spotifyUrl: string;
   youtubeUrl: string;
   appleMusicUrl?: string;
   lyricsSnippet?: string;
   confidence?: number;
   identifiedAt: string;
-  source: 'audio' | 'search';
+  source: 'audio' | 'search' | 'openverse';
 }
 
 function getGeminiClient(): GoogleGenAI | null {
@@ -209,8 +219,29 @@ async function createServer() {
       return;
     }
     const items = await fetchItunesMatches(query, 8);
-    const tracks = items.map((item) => mapItunesToTrack(item, 'search'));
-    res.json({ tracks });
+    const appleTracks = items.map((item) => mapItunesToTrack(item, 'search'));
+    const openverseUrl = new URL('https://api.openverse.org/v1/audio/');
+    openverseUrl.searchParams.set('q', query);
+    openverseUrl.searchParams.set('category', 'music');
+    openverseUrl.searchParams.set('license_type', 'commercial');
+    openverseUrl.searchParams.set('filter_dead', 'true');
+    openverseUrl.searchParams.set('mature', 'false');
+    openverseUrl.searchParams.set('page_size', '20');
+    let openTracks: TrackRecord[] = [];
+    try {
+      const response = await fetch(openverseUrl, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(9000) });
+      if (response.ok) {
+        const data = await response.json() as { results?: Array<{ id?: string; title?: string; creator?: string; url?: string; license?: string; license_url?: string; attribution?: string; foreign_landing_url?: string; thumbnail?: string; duration?: number; genres?: string[] }> };
+        openTracks = (data.results ?? []).filter((item) => item.url?.startsWith('https://')).map((item) => ({
+          id: `openverse-${item.id ?? item.title ?? Math.random()}`, title: item.title?.trim() || 'Faixa sem título', artist: item.creator?.trim() || 'Artista não informado',
+          album: 'Openverse', releaseYear: '—', genre: item.genres?.[0], durationMs: item.duration, coverUrl: item.thumbnail,
+          previewUrl: item.url, downloadUrl: item.url, license: item.license, licenseUrl: item.license_url,
+          attribution: item.attribution, sourceUrl: item.foreign_landing_url, ...buildStreamingLinks(item.title ?? '', item.creator ?? ''),
+          identifiedAt: new Date().toISOString(), source: 'openverse',
+        }));
+      }
+    } catch { /* preserve Apple Music results if Openverse is unavailable */ }
+    res.json({ tracks: [...openTracks, ...appleTracks] });
   });
 
   app.post('/api/identify', async (req: Request, res: Response) => {
