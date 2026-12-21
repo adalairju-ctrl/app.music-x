@@ -1,5 +1,7 @@
 import type { TrackRecord } from '../types';
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+
 export function pickRecorderMimeType(): string {
   const candidates = [
     'audio/webm;codecs=opus',
@@ -39,7 +41,7 @@ export async function identifyAudioBlob(blob: Blob, fallbackMime = 'audio/webm')
   const audioBase64 = await blobToBase64(blob);
   const mimeType = (blob.type || fallbackMime).split(';')[0] || 'audio/webm';
 
-  const res = await fetch('/api/identify', {
+  const res = await fetch(`${API_BASE_URL}/api/identify`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ audioBase64, mimeType }),
@@ -53,7 +55,7 @@ export async function identifyAudioBlob(blob: Blob, fallbackMime = 'audio/webm')
 }
 
 export async function searchTracksCatalog(query: string): Promise<TrackRecord[]> {
-  const res = await fetch(`/api/search?q=${encodeURIComponent(query.trim())}`);
+  const res = await fetch(`${API_BASE_URL}/api/search?q=${encodeURIComponent(query.trim())}`);
   const data = (await res.json().catch(() => ({}))) as { tracks?: TrackRecord[]; error?: string };
   if (!res.ok) {
     throw new Error(data.error || 'Search failed.');
