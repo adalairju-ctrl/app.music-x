@@ -361,14 +361,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    fun downloadTrack(track: Track) {
-        val url = track.downloadUrl ?: return
+    fun downloadTrack(url: String, title: String, artist: String, license: String?) {
+        if (url.isBlank()) return
         runCatching {
             val request = DownloadManager.Request(Uri.parse(url))
-                .setTitle(track.title)
-                .setDescription("${track.artist} · ${track.license ?: "Openverse"}")
+                .setTitle(title)
+                .setDescription("${artist} · ${license ?: "Openverse"}")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "${track.title.replace(Regex("[^A-Za-z0-9._-]"), "_")}.mp3")
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "${title.replace(Regex("[^A-Za-z0-9._-]"), "_")}.mp3")
             (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
         }
     }
@@ -523,7 +523,7 @@ private fun HomeScreen(
                         Text("Abrir para ouvir ou baixar")
                     }
                     if (state.selected.downloadUrl != null) {
-                        Button(onClick = { activity.downloadTrack(state.selected) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF242424), contentColor = Color.White)) { Text("Baixar faixa") }
+                        Button(onClick = { activity.downloadTrack(state.selected.downloadUrl ?: "", state.selected.title, state.selected.artist, state.selected.license) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF242424), contentColor = Color.White)) { Text("Baixar faixa") }
                         Text("Licença: ${state.selected.license ?: "ver origem"}", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
                         state.selected.attribution?.let { Text(it, color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp)) }
                         state.selected.licenseUrl?.let { TextButton(onClick = { openLink(it) }) { Text("Ver licença", color = Green) } }
