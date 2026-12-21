@@ -41,6 +41,7 @@ export function HomeView({
   const [searchResults, setSearchResults] = useState<TrackRecord[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
+  const searchRequestRef = useRef(0);
 
   const isListening = phase === 'listening';
   const isAnalyzing = phase === 'analyzing';
@@ -70,18 +71,22 @@ export function HomeView({
     e.preventDefault();
     const trimmed = searchQuery.trim();
     if (trimmed.length < 2) return;
+    const requestId = ++searchRequestRef.current;
     setSearching(true);
     setSearchError('');
     try {
+      setSearchResults([]);
       const tracks = await searchTracksCatalog(trimmed);
+      if (requestId !== searchRequestRef.current) return;
       setSearchResults(tracks);
       if (tracks.length === 0) {
         setSearchError('No matching tracks found.');
       }
     } catch (err) {
+      if (requestId !== searchRequestRef.current) return;
       setSearchError(err instanceof Error ? err.message : 'Unable to search right now.');
     } finally {
-      setSearching(false);
+      if (requestId === searchRequestRef.current) setSearching(false);
     }
   };
 
@@ -245,6 +250,8 @@ export function HomeView({
               <button
                 type="button"
                 onClick={() => {
+                  searchRequestRef.current += 1;
+                  setSearching(false);
                   setShowSearch(false);
                   setSearchResults([]);
                   setSearchError('');
@@ -272,7 +279,12 @@ export function HomeView({
               >
                 {searching ? 'Finding' : 'Find'}
               </button>
+
             </form>
+
+            {searching && (
+              <p role="status" className="text-xs text-[#858585]">Searching the catalog…</p>
+            )}
 
             {searchError && (
               <p className="text-xs text-[#858585]">{searchError}</p>
