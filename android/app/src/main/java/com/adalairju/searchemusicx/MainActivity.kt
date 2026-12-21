@@ -676,7 +676,6 @@ private fun SettingsCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-@Composable
 private fun AudioPreviewPlayer(previewUrl: String?) {
     val context = LocalContext.current
     var player by remember(previewUrl) { mutableStateOf<MediaPlayer?>(null) }
@@ -723,6 +722,7 @@ private fun AudioPreviewPlayer(previewUrl: String?) {
                             error = false
                             nextPlayer.prepareAsync()
                         } catch (_: Exception) {
+                            player = null
                             loading = false
                             error = true
                             nextPlayer.release()
@@ -755,6 +755,7 @@ private fun AudioPreviewPlayer(previewUrl: String?) {
     }
 }
 
+@Composable
 private fun TrackRow(track: Track, monochrome: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         TrackArtwork(track, Modifier.size(58.dp), monochrome)
