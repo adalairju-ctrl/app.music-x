@@ -1,0 +1,6 @@
+{
+  "name": "Searche Music X",
+  "description": "Minimalist monochrome AMOLED music recognition experience.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
