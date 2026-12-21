@@ -86,6 +86,7 @@ private val Amoled = Color(0xFF050505)
 private val Card = Color(0xFF111111)
 private val Line = Color(0xFF242424)
 private val Muted = Color(0xFF898989)
+private val Green = Color(0xFF1DB954)
 
 class MainActivity : ComponentActivity() {
     private val uiState = mutableStateOf(AppState())
@@ -116,7 +117,7 @@ class MainActivity : ComponentActivity() {
         window.navigationBarColor = android.graphics.Color.rgb(5, 5, 5)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
-                primary = Color.White,
+                primary = Green,
                 onPrimary = Amoled,
                 background = Amoled,
                 surface = Card,
@@ -413,12 +414,12 @@ private fun SearcheMusicApp(
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("S M X", fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp, color = Color.White)
                 Spacer(Modifier.weight(1f))
-                Text(when (state.tab) { "history" -> "History"; "settings" -> "Settings"; else -> "" }, color = Muted, fontSize = 13.sp)
+                Text(when (state.tab) { "history" -> "Histórico"; "settings" -> "Configurações"; else -> "" }, color = Muted, fontSize = 13.sp)
             }
         },
         bottomBar = {
             NavigationBar(containerColor = Amoled, contentColor = Muted) {
-                listOf("home" to "Identify", "history" to "History", "settings" to "Settings").forEach { (tab, label) ->
+                listOf("home" to "Início", "history" to "Histórico", "settings" to "Ajustes").forEach { (tab, label) ->
                     NavigationBarItem(
                         selected = state.tab == tab,
                         onClick = { onTab(tab) },
@@ -454,11 +455,24 @@ private fun HomeScreen(
     var query by remember { mutableStateOf("") }
     val listening = state.phase == "listening"
     val analyzing = state.phase == "analyzing"
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    val transition = rememberInfiniteTransition(label = "equalizer")
+    val animatedMotion by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(720), RepeatMode.Reverse),
+        label = "equalizer-height",
+    )
+    val motion = if (state.reduceMotion) 0.65f else animatedMotion
+
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = 20.dp),
+        horizontalAlignment = Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
         if (state.selected != null) {
             item {
-                Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    TextButton(onClick = onBack, modifier = Modifier.align(Alignment.Start)) { Text("‹  Back", color = Muted) }
+                Column(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    TextButton(onClick = onBack, modifier = Modifier.align(Alignment.Start)) { Text("‹  Voltar", color = Muted) }
                     TrackArtwork(state.selected, Modifier.size(220.dp), monochrome = state.monochrome)
                     Spacer(Modifier.height(18.dp))
                     Text(state.selected.title, fontSize = 26.sp, fontWeight = FontWeight.Medium, color = Color.White)
@@ -468,37 +482,90 @@ private fun HomeScreen(
                     Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(onClick = { openLink(state.selected.spotifyUrl) }) { Text("Spotify") }
                         OutlinedButton(onClick = { openLink(state.selected.youtubeUrl) }) { Text("YouTube") }
-                        state.selected.appleMusicUrl?.let { url -> OutlinedButton(onClick = { openLink(url) }) { Text("Apple") } }
+                        state.selected.appleMusicUrl?.let { url -> OutlinedButton(onClick = { openLink(url) }) { Text("Apple Music") } }
                     }
-                    state.selected.confidence?.let { Text("Match confidence · $it%", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 18.dp)) }
+                    state.selected.confidence?.let { Text("Confiança da identificação · $it%", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 18.dp)) }
                 }
             }
         } else {
             item {
-                Column(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (listening) "Listening…" else if (analyzing) "Analyzing audio…" else "Identify your music", fontSize = 27.sp, fontWeight = FontWeight.Medium, color = Color.White)
-                    Text(if (listening) "Keep your phone close to the music source" else "Discover a song playing around you", color = Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 7.dp))
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(top = 24.dp).size(224.dp).clip(CircleShape).background(Card).clickable(enabled = !listening && !analyzing, onClick = onListen)) {
-                        if (listening || analyzing) CircularProgressIndicator(progress = { if (listening) state.progress else 0.72f }, modifier = Modifier.size(202.dp), strokeWidth = 2.dp, color = Color.White, trackColor = Line)
-                        Box(Modifier.size(164.dp).clip(CircleShape).background(Color(0xFF0B0B0B)), contentAlignment = Alignment.Center) {
-                            Text(if (listening) "■" else if (analyzing) "···" else "♪", color = Color.White, fontSize = 42.sp)
+                Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+                    Text("SUA MÚSICA, SEU MOMENTO", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                    Text("O que vamos ouvir?", fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 5.dp))
+                    Text("Encontre uma faixa ou descubra o som ao seu redor.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+
+            item {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Green).clickable(enabled = !listening && !analyzing, onClick = onListen).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("IDENTIFICAR PELO SOM", color = Amoled.copy(alpha = 0.68f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                            Text(if (listening) "Estou ouvindo…" else if (analyzing) "Analisando…" else "O que está tocando?", color = Amoled, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 5.dp))
+                            Text(if (listening) "${state.elapsed}s de ${state.duration}s · toque em cancelar para parar" else "Use o microfone para reconhecer uma música", color = Amoled.copy(alpha = 0.72f), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                        }
+                        Box(Modifier.size(58.dp).clip(CircleShape).background(Amoled), contentAlignment = Alignment.Center) {
+                            if (analyzing) CircularProgressIndicator(Modifier.size(25.dp), color = Green, strokeWidth = 2.dp)
+                            else if (listening) Text("■", color = Green, fontSize = 21.sp)
+                            else Row(Modifier.height(25.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                listOf(0.45f, 0.8f, 1f, 0.72f, 0.4f).forEachIndexed { index, height ->
+                                    Box(Modifier.width(3.dp).height((10 + 14 * height * (if (index % 2 == 0) motion else 1.35f - motion / 2)).dp).clip(CircleShape).background(Green))
+                                }
+                            }
                         }
                     }
-                    Text(if (listening) "${state.elapsed}s / ${state.duration}s" else state.message, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp))
-                    if (listening) OutlinedButton(onClick = onCancel, modifier = Modifier.padding(top = 14.dp)) { Text("Cancel") }
-                    else if (!analyzing) OutlinedButton(onClick = onUpload, modifier = Modifier.padding(top = 14.dp)) { Text("Choose audio file") }
+                    if (listening) {
+                        androidx.compose.material3.LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape), color = Amoled, trackColor = Amoled.copy(alpha = 0.16f))
+                        TextButton(onClick = onCancel, modifier = Modifier.align(Alignment.End)) { Text("Cancelar gravação", color = Amoled, fontWeight = FontWeight.SemiBold) }
+                    } else if (analyzing) {
+                        androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape), color = Amoled, trackColor = Amoled.copy(alpha = 0.16f))
+                    } else {
+                        Text("TOQUE PARA COMEÇAR  →", color = Amoled.copy(alpha = 0.75f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    }
                 }
             }
+
             item {
-                Row(Modifier.fillMaxWidth().padding(top = 28.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Search songs or artists") }, shape = RoundedCornerShape(14.dp))
-                    Button(onClick = { onSearch(query) }, enabled = query.trim().length >= 2 && !state.searching, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Amoled)) { Text(if (state.searching) "…" else "Search") }
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Card).padding(16.dp)) {
+                    Text("BUSCAR MÚSICA", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Por nome da faixa ou artista", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp, bottom = 12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Música ou artista") }, shape = RoundedCornerShape(14.dp))
+                        Button(onClick = { onSearch(query) }, enabled = query.trim().length >= 2 && !state.searching, colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Amoled)) { Text(if (state.searching) "…" else "Buscar") }
+                    }
+                    TextButton(onClick = onUpload, modifier = Modifier.align(Alignment.Start)) { Text("Escolher arquivo de áudio", color = Muted) }
                 }
             }
-            if (state.searchError.isNotBlank()) item { Text(state.searchError, color = Muted, modifier = Modifier.padding(top = 14.dp)) }
+
+            item {
+                Column {
+                    Text("Explorar por estilo", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("MPB", "Pop", "Rock", "Sertanejo").forEach { genre ->
+                            TextButton(onClick = { query = genre; onSearch(genre) }, modifier = Modifier.clip(CircleShape).background(Card)) {
+                                Text(genre, color = if (query.equals(genre, true)) Green else Color.White, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (state.searchError.isNotBlank()) item { Text(state.searchError, color = Muted, modifier = Modifier.padding(top = 2.dp)) }
             items(state.searchResults, key = { "search-${it.id}" }) { track -> TrackRow(track, state.monochrome) { onSelectTrack(track) } }
+
+            if (state.history.isNotEmpty()) {
+                item {
+                    Column {
+                        Text("Descobertas recentes", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp))
+                        state.history.take(4).forEach { track -> TrackRow(track, state.monochrome) { onSelectTrack(track) } }
+                    }
+                }
+            }
         }
-        item { Spacer(Modifier.height(22.dp)) }
+        item { Spacer(Modifier.height(12.dp)) }
     }
 }
 
@@ -508,18 +575,18 @@ private fun HistoryScreen(state: AppState, onSelect: (Track) -> Unit, onDelete: 
     val filtered = state.history.filter { filter.isBlank() || it.title.contains(filter, true) || it.artist.contains(filter, true) || it.album.contains(filter, true) }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column { Text("History", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Medium); Text("${state.history.size} tracks", color = Muted, fontSize = 12.sp) }
+            Column { Text("Histórico", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Medium); Text("${state.history.size} faixas", color = Muted, fontSize = 12.sp) }
             Spacer(Modifier.weight(1f))
-            if (state.history.isNotEmpty()) TextButton(onClick = onClear) { Text("Clear all", color = Muted) }
+            if (state.history.isNotEmpty()) TextButton(onClick = onClear) { Text("Apagar tudo", color = Muted) }
         }
         if (state.history.isEmpty()) {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Text("No songs identified yet", color = Color.White, fontSize = 18.sp)
-                Text("Tracks you discover will appear here.", color = Muted, modifier = Modifier.padding(top = 8.dp))
-                Button(onClick = onListen, modifier = Modifier.padding(top = 16.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Amoled)) { Text("Identify a song") }
+                Text("Nenhuma música identificada ainda", color = Color.White, fontSize = 18.sp)
+                Text("As músicas que você descobrir vão aparecer aqui.", color = Muted, modifier = Modifier.padding(top = 8.dp))
+                Button(onClick = onListen, modifier = Modifier.padding(top = 16.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Amoled)) { Text("Identificar uma música") }
             }
         } else {
-            OutlinedTextField(value = filter, onValueChange = { filter = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Filter history") })
+            OutlinedTextField(value = filter, onValueChange = { filter = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Filtrar histórico") })
             LazyColumn { items(filtered, key = { it.id }) { track ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TrackRow(track, state.monochrome) { onSelect(track) }
@@ -533,23 +600,23 @@ private fun HistoryScreen(state: AppState, onSelect: (Track) -> Unit, onDelete: 
 @Composable
 private fun SettingsScreen(state: AppState, onDuration: (Int) -> Unit, onSetting: (String, Boolean) -> Unit, onClearHistory: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Text("Settings", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 14.dp))
-        Text("Audio capture and display preferences", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 22.dp))
+        Text("Configurações", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 14.dp))
+        Text("Preferências de áudio e aparência", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 22.dp))
         SettingsCard {
-            Text("Listen duration", color = Color.White, fontWeight = FontWeight.Medium)
-            Text("Length of the audio sample", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+            Text("Duração da escuta", color = Color.White, fontWeight = FontWeight.Medium)
+            Text("Tempo do trecho analisado", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(6, 10, 15).forEach { duration ->
                 if (state.duration == duration) Button(onClick = { onDuration(duration) }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Amoled)) { Text("${duration}s") }
                 else OutlinedButton(onClick = { onDuration(duration) }) { Text("${duration}s") }
             } }
         }
-        SettingsCard { SettingToggle("Autoplay preview", "Play the preview after a match", state.autoplay) { onSetting("autoplay", it) } }
-        SettingsCard { SettingToggle("Monochrome covers", "Display album artwork in grayscale", state.monochrome) { onSetting("monochrome", it) } }
-        SettingsCard { SettingToggle("Reduce motion", "Limit animated effects", state.reduceMotion) { onSetting("reduceMotion", it) } }
+        SettingsCard { SettingToggle("Reproduzir prévia automaticamente", "Tocar uma prévia depois de encontrar a música", state.autoplay) { onSetting("autoplay", it) } }
+        SettingsCard { SettingToggle("Capas em preto e branco", "Mostrar capas dos álbuns em tons de cinza", state.monochrome) { onSetting("monochrome", it) } }
+        SettingsCard { SettingToggle("Reduzir animações", "Diminuir efeitos animados", state.reduceMotion) { onSetting("reduceMotion", it) } }
         SettingsCard {
-            Text("Saved identifications", color = Color.White, fontWeight = FontWeight.Medium)
-            Text("${state.history.size} tracks stored on this device", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
-            if (state.history.isNotEmpty()) TextButton(onClick = onClearHistory, modifier = Modifier.padding(top = 6.dp)) { Text("Clear history", color = Color.White) }
+            Text("Músicas salvas", color = Color.White, fontWeight = FontWeight.Medium)
+            Text("${state.history.size} músicas salvas neste aparelho", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
+            if (state.history.isNotEmpty()) TextButton(onClick = onClearHistory, modifier = Modifier.padding(top = 6.dp)) { Text("Apagar histórico", color = Color.White) }
         }
     }
 }
