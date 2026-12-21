@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -52,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -418,8 +420,8 @@ private fun SearcheMusicApp(
             }
         },
         bottomBar = {
-            NavigationBar(containerColor = Amoled, contentColor = Muted) {
-                listOf("home" to "Início", "history" to "Histórico", "settings" to "Ajustes").forEach { (tab, label) ->
+            NavigationBar(containerColor = Color(0xFF101010), contentColor = Muted) {
+                listOf("home" to "Descobrir", "history" to "Biblioteca", "settings" to "Ajustes").forEach { (tab, label) ->
                     NavigationBarItem(
                         selected = state.tab == tab,
                         onClick = { onTab(tab) },
@@ -463,6 +465,9 @@ private fun HomeScreen(
         label = "equalizer-height",
     )
     val motion = if (state.reduceMotion) 0.65f else animatedMotion
+    LaunchedEffect(state.selected) {
+        if (state.selected == null && state.searchResults.isEmpty()) onSearch("pop brasil")
+    }
 
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 20.dp),
@@ -484,6 +489,10 @@ private fun HomeScreen(
                         OutlinedButton(onClick = { openLink(state.selected.youtubeUrl) }) { Text("YouTube") }
                         state.selected.appleMusicUrl?.let { url -> OutlinedButton(onClick = { openLink(url) }) { Text("Apple Music") } }
                     }
+                    Button(onClick = { openLink(state.selected.appleMusicUrl ?: state.selected.spotifyUrl) }, modifier = Modifier.fillMaxWidth().padding(top = 18.dp), colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Amoled)) {
+                        Text("Abrir para ouvir ou baixar")
+                    }
+                    Text("O download completo é feito no app oficial da plataforma.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
                     state.selected.confidence?.let { Text("Confiança da identificação · $it%", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 18.dp)) }
                 }
             }
@@ -554,7 +563,36 @@ private fun HomeScreen(
             }
 
             if (state.searchError.isNotBlank()) item { Text(state.searchError, color = Muted, modifier = Modifier.padding(top = 2.dp)) }
-            items(state.searchResults, key = { "search-${it.id}" }) { track -> TrackRow(track, state.monochrome) { onSelectTrack(track) } }
+            if (state.searching && state.searchResults.isEmpty()) {
+                item {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CircularProgressIndicator(Modifier.size(18.dp), color = Green, strokeWidth = 2.dp)
+                        Text("Carregando sugestões para você…", color = Muted, fontSize = 12.sp)
+                    }
+                }
+            }
+            if (state.searchResults.isNotEmpty()) {
+                item {
+                    Column {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Descobertas para você", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Novas faixas para explorar", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                            }
+                            Text("${state.searchResults.size} faixas", color = Green, fontSize = 11.sp)
+                        }
+                        LazyRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(state.searchResults.take(12), key = { "featured-${it.id}" }) { track ->
+                                Column(Modifier.width(142.dp).clickable { onSelectTrack(track) }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    TrackArtwork(track, Modifier.size(142.dp), state.monochrome)
+                                    Text(track.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(track.artist, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
             if (state.history.isNotEmpty()) {
                 item {
