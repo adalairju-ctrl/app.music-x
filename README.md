@@ -27,6 +27,6 @@ cd android
 
 The debug APK is created at `android/app/build/outputs/apk/debug/app-debug.apk`.
 
-For an automatic build, add a GitHub Actions repository variable named `MOBILE_API_BASE_URL` with the HTTPS origin of the deployed API server. The **Build Android APK** workflow uploads the APK as an Actions artifact. The artifact is available on the workflow run page for 14 days.
+The Android build uses `https://searche-music-x.ai.studio` as its API origin. To change it, set a GitHub Actions repository variable named `MOBILE_API_BASE_URL` to the HTTPS origin of the deployed API server. The **Build Android APK** workflow uploads the APK as an Actions artifact. The artifact is available on the workflow run page for 14 days.
 
 The API server must allow requests from the Capacitor Android origin `https://localhost`. Configure `APP_ALLOWED_ORIGINS` on the server if you need additional web origins.
