@@ -1,20 +1,32 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Searche Music X
 
-# Run and deploy your AI Studio app
+A music search and recognition app. The web interface can also be packaged as an Android APK with Capacitor.
 
-This contains everything you need to run your app locally.
+## Run the web app
 
-View your app in AI Studio: https://ai.studio/apps/5c9e959a-b6b3-49af-9a46-f3dcc13ce9c6
+Requires Node.js 24 or newer.
 
-## Run Locally
+1. Install dependencies: `npm install`
+2. Copy `.env.example` to `.env.local` and set `GEMINI_API_KEY` for the server.
+3. Run `npm run dev`.
 
-**Prerequisites:**  Node.js
+## Android APK
 
+The Android app bundles the web interface. Song search and recognition still use the Express API, so deploy the server over HTTPS before building an APK. Keep `GEMINI_API_KEY` on the server; do not put it in the Android app.
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+To build locally, set `VITE_API_BASE_URL` to the deployed API origin, then run:
+
+```sh
+npm install
+npm run build
+npx cap add android
+npx cap sync android
+cd android
+./gradlew assembleDebug
+```
+
+The debug APK is created at `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+For an automatic build, add a GitHub Actions repository variable named `MOBILE_API_BASE_URL` with the HTTPS origin of the deployed API server. The **Build Android APK** workflow uploads the APK as an Actions artifact. The artifact is available on the workflow run page for 14 days.
+
+The API server must allow requests from the Capacitor Android origin `https://localhost`. Configure `APP_ALLOWED_ORIGINS` on the server if you need additional web origins.
