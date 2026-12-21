@@ -2,6 +2,9 @@ package com.adalairju.searchemusicx
 
 import android.Manifest
 import android.content.Intent
+import android.app.DownloadManager
+import android.content.Context
+import android.os.Environment
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -293,6 +296,11 @@ class MainActivity : ComponentActivity() {
             durationMs = if (json.has("durationMs") && !json.isNull("durationMs")) json.optLong("durationMs") else null,
             coverUrl = json.optNullable("coverUrl"),
             previewUrl = json.optNullable("previewUrl"),
+            downloadUrl = json.optNullable("downloadUrl"),
+            license = json.optNullable("license"),
+            licenseUrl = json.optNullable("licenseUrl"),
+            attribution = json.optNullable("attribution"),
+            sourceUrl = json.optNullable("sourceUrl"),
             spotifyUrl = json.optNullable("spotifyUrl") ?: "https://open.spotify.com/search/${Uri.encode("$title $artist")}",
             youtubeUrl = json.optNullable("youtubeUrl") ?: "https://www.youtube.com/results?search_query=${Uri.encode("$title $artist")}",
             appleMusicUrl = json.optNullable("appleMusicUrl"),
@@ -319,7 +327,7 @@ class MainActivity : ComponentActivity() {
 
     private fun Track.toJson() = JSONObject().apply {
         put("id", id); put("title", title); put("artist", artist); put("album", album); put("releaseYear", releaseYear)
-        put("genre", genre); put("durationMs", durationMs); put("coverUrl", coverUrl); put("previewUrl", previewUrl)
+        put("genre", genre); put("durationMs", durationMs); put("coverUrl", coverUrl); put("previewUrl", previewUrl); put("downloadUrl", downloadUrl); put("license", license); put("licenseUrl", licenseUrl); put("attribution", attribution); put("sourceUrl", sourceUrl)
         put("spotifyUrl", spotifyUrl); put("youtubeUrl", youtubeUrl); put("appleMusicUrl", appleMusicUrl)
         put("lyricsSnippet", lyricsSnippet); put("confidence", confidence); put("identifiedAt", identifiedAt); put("source", source)
     }
@@ -353,6 +361,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    fun downloadTrack(track: Track) {
+        val url = track.downloadUrl ?: return
+        runCatching {
+            val request = DownloadManager.Request(Uri.parse(url))
+                .setTitle(track.title)
+                .setDescription("${track.artist} · ${track.license ?: "Openverse"}")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "${track.title.replace(Regex("[^A-Za-z0-9._-]"), "_")}.mp3")
+            (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+        }
+    }
+
     fun openLink(url: String) {
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
     }
@@ -368,6 +388,11 @@ private data class Track(
     val durationMs: Long? = null,
     val coverUrl: String? = null,
     val previewUrl: String? = null,
+    val downloadUrl: String? = null,
+    val license: String? = null,
+    val licenseUrl: String? = null,
+    val attribution: String? = null,
+    val sourceUrl: String? = null,
     val spotifyUrl: String,
     val youtubeUrl: String,
     val appleMusicUrl: String? = null,
@@ -447,6 +472,7 @@ private fun SearcheMusicApp(
 
 @Composable
 private fun HomeScreen(
+    // Openverse downloads are only exposed for results carrying an explicit license URL.
     state: AppState,
     onListen: () -> Unit,
     onCancel: () -> Unit,
@@ -456,6 +482,7 @@ private fun HomeScreen(
     onBack: () -> Unit,
     openLink: (String) -> Unit,
 ) {
+    val activity = LocalContext.current as MainActivity
     var query by remember { mutableStateOf("") }
     val listening = state.phase == "listening"
     val analyzing = state.phase == "analyzing"
@@ -486,7 +513,7 @@ private fun HomeScreen(
                     Text(state.selected.artist, color = Muted, fontSize = 16.sp)
                     Text("${state.selected.album}  ·  ${state.selected.releaseYear}", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
                     state.selected.lyricsSnippet?.takeIf { it.isNotBlank() }?.let { Text("“$it”", color = Color.LightGray, modifier = Modifier.padding(top = 20.dp)) }
-                    AudioPreviewPlayer(state.selected.previewUrl)
+                    AudioPreviewPlayer(state.selected.previewUrl, if (state.selected.source == "openverse") "TOCAR FAIXA" else "TOCAR PRÉVIA")
                     Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(onClick = { openLink(state.selected.spotifyUrl) }) { Text("Spotify") }
                         OutlinedButton(onClick = { openLink(state.selected.youtubeUrl) }) { Text("YouTube") }
@@ -495,7 +522,13 @@ private fun HomeScreen(
                     Button(onClick = { openLink(state.selected.appleMusicUrl ?: state.selected.spotifyUrl) }, modifier = Modifier.fillMaxWidth().padding(top = 18.dp), colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Amoled)) {
                         Text("Abrir para ouvir ou baixar")
                     }
-                    Text("O download completo é feito no app oficial da plataforma.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+                    if (state.selected.downloadUrl != null) {
+                        Button(onClick = { activity.downloadTrack(state.selected) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF242424), contentColor = Color.White)) { Text("Baixar faixa") }
+                        Text("Licença: ${state.selected.license ?: "ver origem"}", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+                        state.selected.attribution?.let { Text(it, color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp)) }
+                        state.selected.licenseUrl?.let { TextButton(onClick = { openLink(it) }) { Text("Ver licença", color = Green) } }
+                        state.selected.sourceUrl?.let { TextButton(onClick = { openLink(it) }) { Text("Abrir origem", color = Muted) } }
+                    } else Text("O download completo é feito no app oficial da plataforma.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
                     state.selected.confidence?.let { Text("Confiança da identificação · $it%", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 18.dp)) }
                 }
             }
@@ -676,7 +709,7 @@ private fun SettingsCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun AudioPreviewPlayer(previewUrl: String?) {
+private fun AudioPreviewPlayer(previewUrl: String?, buttonLabel: String = "TOCAR PRÉVIA") {
     val context = LocalContext.current
     var player by remember(previewUrl) { mutableStateOf<MediaPlayer?>(null) }
     var playing by remember(previewUrl) { mutableStateOf(false) }
@@ -688,7 +721,7 @@ private fun AudioPreviewPlayer(previewUrl: String?) {
     }
 
     Column(Modifier.fillMaxWidth().padding(top = 20.dp).clip(RoundedCornerShape(18.dp)).background(Card).padding(14.dp)) {
-        Text("PRÉVIA NO APP", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+        Text(if (buttonLabel.contains("FAIXA")) "CATÁLOGO OPENVERSE" else "PRÉVIA NO APP", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(
                 onClick = {
@@ -738,15 +771,15 @@ private fun AudioPreviewPlayer(previewUrl: String?) {
                 enabled = !previewUrl.isNullOrBlank() && !loading,
                 colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Amoled),
             ) {
-                Text(if (loading) "Carregando…" else if (playing) "Pausar prévia" else "▶  Tocar prévia")
+                Text(if (loading) "Carregando…" else if (playing) "Pausar prévia" else "▶  ${buttonLabel.lowercase().replaceFirstChar { it.uppercase() }}")
             }
-            Text("Até 30 segundos", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(start = 10.dp))
+            Text("Streaming de áudio direto", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(start = 10.dp))
         }
         Text(
             when {
                 previewUrl.isNullOrBlank() -> "Esta faixa não tem prévia disponível."
                 error -> "Não foi possível carregar a prévia. Tente novamente."
-                else -> "Prévia fornecida cortesia do iTunes."
+                else -> if (buttonLabel.contains("FAIXA")) "Áudio aberto pelo Openverse. Confira a licença antes de reutilizar." else "Prévia fornecida cortesia do iTunes."
             },
             color = Muted,
             fontSize = 11.sp,
