@@ -14,8 +14,8 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@capacitor/android": "^9.0.0",
-    "@capacitor/core": "^9.0.0",
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
     "cors": "^2.8.5",
     "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.3.3",
@@ -28,7 +28,7 @@
     "dotenv": "^17.2.3"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.0.0",
+    "@capacitor/cli": "^8.0.0",
     "@types/node": "^22.14.0",
     "@types/cors": "^2.8.19",
     "@types/react": "^19.3.0",
