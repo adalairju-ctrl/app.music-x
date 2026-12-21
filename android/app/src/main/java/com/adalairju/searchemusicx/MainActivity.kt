@@ -5,6 +5,7 @@ import android.content.Intent
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -53,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -484,6 +486,7 @@ private fun HomeScreen(
                     Text(state.selected.artist, color = Muted, fontSize = 16.sp)
                     Text("${state.selected.album}  ·  ${state.selected.releaseYear}", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
                     state.selected.lyricsSnippet?.takeIf { it.isNotBlank() }?.let { Text("“$it”", color = Color.LightGray, modifier = Modifier.padding(top = 20.dp)) }
+                    AudioPreviewPlayer(state.selected.previewUrl)
                     Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(onClick = { openLink(state.selected.spotifyUrl) }) { Text("Spotify") }
                         OutlinedButton(onClick = { openLink(state.selected.youtubeUrl) }) { Text("YouTube") }
@@ -673,6 +676,85 @@ private fun SettingsCard(content: @Composable () -> Unit) {
 }
 
 @Composable
+@Composable
+private fun AudioPreviewPlayer(previewUrl: String?) {
+    val context = LocalContext.current
+    var player by remember(previewUrl) { mutableStateOf<MediaPlayer?>(null) }
+    var playing by remember(previewUrl) { mutableStateOf(false) }
+    var loading by remember(previewUrl) { mutableStateOf(false) }
+    var error by remember(previewUrl) { mutableStateOf(false) }
+
+    DisposableEffect(previewUrl) {
+        onDispose { player?.release() }
+    }
+
+    Column(Modifier.fillMaxWidth().padding(top = 20.dp).clip(RoundedCornerShape(18.dp)).background(Card).padding(14.dp)) {
+        Text("PRÉVIA NO APP", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Button(
+                onClick = {
+                    val current = player
+                    if (current == null && !previewUrl.isNullOrBlank()) {
+                        val nextPlayer = MediaPlayer()
+                        try {
+                            nextPlayer.setDataSource(context, Uri.parse(previewUrl))
+                            nextPlayer.setOnPreparedListener { prepared ->
+                                loading = false
+                                error = false
+                                playing = true
+                                prepared.start()
+                            }
+                            nextPlayer.setOnCompletionListener { completed ->
+                                playing = false
+                                loading = false
+                                player = null
+                                completed.release()
+                            }
+                            nextPlayer.setOnErrorListener { failedPlayer, _, _ ->
+                                loading = false
+                                playing = false
+                                error = true
+                                player = null
+                                failedPlayer.release()
+                                true
+                            }
+                            player = nextPlayer
+                            loading = true
+                            error = false
+                            nextPlayer.prepareAsync()
+                        } catch (_: Exception) {
+                            loading = false
+                            error = true
+                            nextPlayer.release()
+                        }
+                    } else if (current != null && playing) {
+                        current.pause()
+                        playing = false
+                    } else if (current != null) {
+                        current.start()
+                        playing = true
+                    }
+                },
+                enabled = !previewUrl.isNullOrBlank() && !loading,
+                colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Amoled),
+            ) {
+                Text(if (loading) "Carregando…" else if (playing) "Pausar prévia" else "▶  Tocar prévia")
+            }
+            Text("Até 30 segundos", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(start = 10.dp))
+        }
+        Text(
+            when {
+                previewUrl.isNullOrBlank() -> "Esta faixa não tem prévia disponível."
+                error -> "Não foi possível carregar a prévia. Tente novamente."
+                else -> "Prévia fornecida cortesia do iTunes."
+            },
+            color = Muted,
+            fontSize = 11.sp,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+    }
+}
+
 private fun TrackRow(track: Track, monochrome: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         TrackArtwork(track, Modifier.size(58.dp), monochrome)
